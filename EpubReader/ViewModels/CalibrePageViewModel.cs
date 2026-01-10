@@ -6,13 +6,20 @@ namespace EpubReader.ViewModels;
 
 public partial class CalibrePageViewModel : BaseViewModel
 {
-	bool isAlphabeticalSorted = false;
-
 	[ObservableProperty]
 	public partial bool Cancelled { get; set; } = false;
 
 	[ObservableProperty]
 	public partial ObservableCollection<Book> Books { get; set; }
+
+	[ObservableProperty]
+	public partial int GridColumns { get; set; }
+
+	[ObservableProperty]
+	public partial double CurrentZoomScale { get; set; } = 1.0;
+
+	[ObservableProperty]
+	public partial SortState CurrentSortState { get; set; } = new SortState();
 
 	[ObservableProperty]
 	public partial List<OpdsFeed> OpdsFeed { get; set; } = [];
@@ -89,8 +96,20 @@ public partial class CalibrePageViewModel : BaseViewModel
 	[RelayCommand]
 	public void AlphabeticalAuthorSort()
 	{
-		isAlphabeticalSorted = !isAlphabeticalSorted;
-		Books = [.. SortByAuthor([.. Books], isAlphabeticalSorted)];
+		if (CurrentSortState.CurrentSort == SortOption.Author)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Author;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByAuthor([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
 	}
 
 
@@ -102,25 +121,177 @@ public partial class CalibrePageViewModel : BaseViewModel
 	[RelayCommand]
 	public void AlphabeticalTitleSort()
 	{
-		isAlphabeticalSorted = !isAlphabeticalSorted;
-		Books = [.. SortByTitle([.. Books], isAlphabeticalSorted)];
+		if (CurrentSortState.CurrentSort == SortOption.Title)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Title;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByTitle([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
 	}
 
 	/// <summary>
-	/// Sorts a list of books by their titles in either ascending or descending order.
+	/// Sorts the collection of books by published date.
 	/// </summary>
 	[RelayCommand]
 	public void SortByDate()
 	{
-		isAlphabeticalSorted = !isAlphabeticalSorted;
-		if (isAlphabeticalSorted)
+		if (CurrentSortState.CurrentSort == SortOption.Date)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Date;
+			CurrentSortState.Direction = SortDirection.Descending; // Default to newest first
+		}
+
+		if (CurrentSortState.Direction == SortDirection.Ascending)
+		{
+			Logger.Info("Sorting books by date (Oldest - Most Recent)");
+			Books = [.. Books.OrderBy(b => b.PublishedDate)];
+		}
+		else
 		{
 			Logger.Info("Sorting books by date (Most Recent - Oldest)");
-			Books = [.. Books.OrderBy(b => b.PublishedDate)];
-			return;
+			Books = [.. Books.OrderByDescending(b => b.PublishedDate)];
 		}
-		Logger.Info("Sorting books by date (Oldest - Most Recent)");
-		Books = [.. Books.OrderByDescending(b => b.PublishedDate)];
+
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by their series names.
+	/// </summary>
+	[RelayCommand]
+	public void SortBySeries()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.Series)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Series;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortBySeries([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by date added to library.
+	/// </summary>
+	[RelayCommand]
+	public void SortByRecentlyAdded()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.RecentlyAdded)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.RecentlyAdded;
+			CurrentSortState.Direction = SortDirection.Descending; // Default to newest first
+		}
+
+		Books = [.. SortByRecentlyAdded([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by file size.
+	/// </summary>
+	[RelayCommand]
+	public void SortByFileSize()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.FileSize)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.FileSize;
+			CurrentSortState.Direction = SortDirection.Descending; // Default to largest first
+		}
+
+		Books = [.. SortByFileSize([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by language.
+	/// </summary>
+	[RelayCommand]
+	public void SortByLanguage()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.Language)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Language;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByLanguage([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Handles pinch gesture to adjust grid zoom level.
+	/// </summary>
+	[RelayCommand]
+	public async Task HandlePinchGesture(double scale)
+	{
+		// Clamp scale to valid range
+		CurrentZoomScale = Math.Clamp(scale, 0.5, 2.0);
+
+		// Convert to columns
+		GridColumns = ConvertZoomToColumns(CurrentZoomScale);
+
+		// Persist to settings
+		var settings = await db.GetSettings() ?? new Settings { Id = Guid.NewGuid() };
+		settings.CalibreZoomLevel = CurrentZoomScale;
+		await db.SaveSettings(settings);
+
+		Logger.Info($"Calibre zoom changed: scale={CurrentZoomScale:F2}, columns={GridColumns}");
+	}
+
+	/// <summary>
+	/// Loads zoom settings from database on page initialization.
+	/// </summary>
+	public async Task LoadZoomSettings()
+	{
+		var settings = await db.GetSettings();
+		if (settings != null)
+		{
+			CurrentZoomScale = settings.CalibreZoomLevel;
+			GridColumns = ConvertZoomToColumns(CurrentZoomScale);
+		}
+		else
+		{
+			GridColumns = GetDefaultColumnsForPlatform();
+		}
 	}
 	/// <summary>
 	/// Asynchronously loads books from a Calibre server if they are not already loaded.
@@ -278,7 +449,11 @@ public partial class CalibrePageViewModel : BaseViewModel
 	/// <returns><see langword="true"/> if the URL is valid and accessible; otherwise, <see langword="false"/>.</returns>
 	async Task<bool> ValidateUrl(string url, string prefix)
 	{
-		if (NetworkChecker.IsAddressLocalOrPermittedExternal(url))
+		Logger.Info($"ValidateUrl called with url: {url}, prefix: {prefix}");
+		bool isLocalOrPermitted = NetworkChecker.IsAddressLocalOrPermittedExternal(url);
+		Logger.Info($"NetworkChecker.IsAddressLocalOrPermittedExternal returned: {isLocalOrPermitted}");
+
+		if (isLocalOrPermitted)
 		{
 			Logger.Info($"Using local or permitted external URL address: {url}");
 		}
@@ -288,6 +463,7 @@ public partial class CalibrePageViewModel : BaseViewModel
 
 			Logger.Warn($"URL address {url} is not local or permitted external. Using default base URL.");
 			EmptyLabelText = "Web Address must be local\nif using http: Please upgrade to https\nin order to access a\ncalibre server on the\ninternet!";
+			await ShowErrorToastAsync("Calibre server blocked: must use HTTPS for external servers or ensure server is on local network");
 			return false;
 		}
 
@@ -295,6 +471,7 @@ public partial class CalibrePageViewModel : BaseViewModel
 		{
 			Logger.Warn($"Network connection failed for {url}");
 			EmptyLabelText = "Network connection failed. Please check your settings.";
+			await ShowErrorToastAsync($"Cannot connect to {url} - check if Calibre server is running");
 			return false;
 		}
 

@@ -14,8 +14,6 @@ namespace EpubReader.ViewModels;
 /// </remarks>
 public partial class LibraryViewModel : BaseViewModel
 {
-	bool isAlphabeticalSorted = true;
-
 	Popup popup = new FolderDialogePage(new FolderDialogPageViewModel());
 	readonly PopupOptions options = new()
 	{
@@ -36,6 +34,24 @@ public partial class LibraryViewModel : BaseViewModel
 	/// </summary>
 	[ObservableProperty]
 	public partial ObservableCollection<Book> Books { get; set; }
+
+	/// <summary>
+	/// Gets or sets the number of columns in the library grid.
+	/// </summary>
+	[ObservableProperty]
+	public partial int GridColumns { get; set; }
+
+	/// <summary>
+	/// Gets or sets the current zoom scale for the library grid (0.5 to 2.0).
+	/// </summary>
+	[ObservableProperty]
+	public partial double CurrentZoomScale { get; set; } = 1.0;
+
+	/// <summary>
+	/// Gets or sets the current sort state for the library.
+	/// </summary>
+	[ObservableProperty]
+	public partial SortState CurrentSortState { get; set; } = new SortState();
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="LibraryViewModel"/> class.
@@ -138,8 +154,21 @@ public partial class LibraryViewModel : BaseViewModel
 	[RelayCommand]
 	public void AlphabeticalAuthorSort()
 	{
-		isAlphabeticalSorted = !isAlphabeticalSorted;
-		Books = [.. SortByAuthor([.. Books], isAlphabeticalSorted)];
+		if (CurrentSortState.CurrentSort == SortOption.Author)
+		{
+			// Toggle direction
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Author;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByAuthor([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
 	}
 
 	/// <summary>
@@ -150,8 +179,146 @@ public partial class LibraryViewModel : BaseViewModel
 	[RelayCommand]
 	public void AlphabeticalTitleSort()
 	{
-		isAlphabeticalSorted = !isAlphabeticalSorted;
-		Books = [.. SortByTitle([.. Books], isAlphabeticalSorted)];
+		if (CurrentSortState.CurrentSort == SortOption.Title)
+		{
+			// Toggle direction
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Title;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByTitle([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by their series names.
+	/// </summary>
+	[RelayCommand]
+	public void SortBySeries()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.Series)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Series;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortBySeries([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by date added to library.
+	/// </summary>
+	[RelayCommand]
+	public void SortByRecentlyAdded()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.RecentlyAdded)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.RecentlyAdded;
+			CurrentSortState.Direction = SortDirection.Descending; // Default to newest first
+		}
+
+		Books = [.. SortByRecentlyAdded([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by file size.
+	/// </summary>
+	[RelayCommand]
+	public void SortByFileSize()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.FileSize)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.FileSize;
+			CurrentSortState.Direction = SortDirection.Descending; // Default to largest first
+		}
+
+		Books = [.. SortByFileSize([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Sorts the collection of books by language.
+	/// </summary>
+	[RelayCommand]
+	public void SortByLanguage()
+	{
+		if (CurrentSortState.CurrentSort == SortOption.Language)
+		{
+			CurrentSortState.Direction = CurrentSortState.Direction == SortDirection.Ascending
+				? SortDirection.Descending
+				: SortDirection.Ascending;
+		}
+		else
+		{
+			CurrentSortState.CurrentSort = SortOption.Language;
+			CurrentSortState.Direction = SortDirection.Ascending;
+		}
+
+		Books = [.. SortByLanguage([.. Books], CurrentSortState.Direction == SortDirection.Ascending)];
+		OnPropertyChanged(nameof(CurrentSortState));
+	}
+
+	/// <summary>
+	/// Handles pinch gesture to adjust grid zoom level.
+	/// </summary>
+	[RelayCommand]
+	public async Task HandlePinchGesture(double scale)
+	{
+		// Clamp scale to valid range
+		CurrentZoomScale = Math.Clamp(scale, 0.5, 2.0);
+
+		// Convert to columns
+		GridColumns = ConvertZoomToColumns(CurrentZoomScale);
+
+		// Persist to settings
+		var settings = await db.GetSettings() ?? new Settings { Id = Guid.NewGuid() };
+		settings.LibraryZoomLevel = CurrentZoomScale;
+		await db.SaveSettings(settings);
+
+		Logger.Info($"Library zoom changed: scale={CurrentZoomScale:F2}, columns={GridColumns}");
+	}
+
+	/// <summary>
+	/// Loads zoom settings from database on page initialization.
+	/// </summary>
+	public async Task LoadZoomSettings()
+	{
+		var settings = await db.GetSettings();
+		if (settings != null)
+		{
+			CurrentZoomScale = settings.LibraryZoomLevel;
+			GridColumns = ConvertZoomToColumns(CurrentZoomScale);
+		}
+		else
+		{
+			GridColumns = GetDefaultColumnsForPlatform();
+		}
 	}
 
 	/// <summary>
