@@ -76,4 +76,20 @@ public class Settings
 	/// </summary>
 	[Column("UrlPrefix")]
 	public string UrlPrefix { get; set; } = "http"; // Default URL prefix for Calibre server
+
+	/// <summary>
+	/// Gets or sets the zoom level for the Library page grid (0.5 to 2.0).
+	/// </summary>
+	/// <remarks>Controls the number of columns displayed in the library grid. Lower values show more columns (zoomed out),
+	/// higher values show fewer columns (zoomed in).</remarks>
+	[Column("LibraryZoomLevel")]
+	public double LibraryZoomLevel { get; set; } = 1.0;
+
+	/// <summary>
+	/// Gets or sets the zoom level for the Calibre page grid (0.5 to 2.0).
+	/// </summary>
+	/// <remarks>Controls the number of columns displayed in the Calibre grid. Lower values show more columns (zoomed out),
+	/// higher values show fewer columns (zoomed in).</remarks>
+	[Column("CalibreZoomLevel")]
+	public double CalibreZoomLevel { get; set; } = 1.0;
 }

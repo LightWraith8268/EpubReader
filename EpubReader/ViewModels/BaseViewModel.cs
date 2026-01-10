@@ -111,7 +111,125 @@ public partial class BaseViewModel : ObservableObject, IDisposable
 		return [.. books.OrderByDescending(b => b.Title, StringComparer.OrdinalIgnoreCase)];
 	}
 
+	/// <summary>
+	/// Sorts a list of books by their series names.
+	/// </summary>
+	/// <param name="books">The list of books to be sorted. Cannot be null.</param>
+	/// <param name="ascending">A boolean value indicating the sort order. true for A-Z, false for Z-A.</param>
+	/// <returns>A new list of books sorted by series name. Books without series are placed at the end.</returns>
+	public List<Book> SortBySeries(List<Book> books, bool ascending = true)
+	{
+		if (ascending)
+		{
+			Logger.Info("Sorting books by series (A-Z)");
+			return [.. books.OrderBy(b => string.IsNullOrEmpty(b.Series) ? "ZZZZZ" : b.Series, StringComparer.OrdinalIgnoreCase)];
+		}
+		Logger.Info("Sorting books by series (Z-A)");
+		return [.. books.OrderByDescending(b => string.IsNullOrEmpty(b.Series) ? "" : b.Series, StringComparer.OrdinalIgnoreCase)];
+	}
 
+	/// <summary>
+	/// Sorts a list of books by their date added to library.
+	/// </summary>
+	/// <param name="books">The list of books to be sorted. Cannot be null.</param>
+	/// <param name="ascending">A boolean value indicating the sort order. true for oldest first, false for newest first.</param>
+	/// <returns>A new list of books sorted by date added.</returns>
+	public List<Book> SortByRecentlyAdded(List<Book> books, bool ascending = true)
+	{
+		if (ascending)
+		{
+			Logger.Info("Sorting books by date added (oldest first)");
+			return [.. books.OrderBy(b => b.DateAdded)];
+		}
+		Logger.Info("Sorting books by date added (newest first)");
+		return [.. books.OrderByDescending(b => b.DateAdded)];
+	}
+
+	/// <summary>
+	/// Sorts a list of books by their file size.
+	/// </summary>
+	/// <param name="books">The list of books to be sorted. Cannot be null.</param>
+	/// <param name="ascending">A boolean value indicating the sort order. true for smallest first, false for largest first.</param>
+	/// <returns>A new list of books sorted by file size.</returns>
+	public List<Book> SortByFileSize(List<Book> books, bool ascending = true)
+	{
+		var booksWithSize = books.Select(b => new
+		{
+			Book = b,
+			Size = File.Exists(b.FilePath) ? new System.IO.FileInfo(b.FilePath).Length : 0
+		});
+
+		if (ascending)
+		{
+			Logger.Info("Sorting books by file size (smallest first)");
+			return [.. booksWithSize.OrderBy(x => x.Size).Select(x => x.Book)];
+		}
+		Logger.Info("Sorting books by file size (largest first)");
+		return [.. booksWithSize.OrderByDescending(x => x.Size).Select(x => x.Book)];
+	}
+
+	/// <summary>
+	/// Sorts a list of books by their language code.
+	/// </summary>
+	/// <param name="books">The list of books to be sorted. Cannot be null.</param>
+	/// <param name="ascending">A boolean value indicating the sort order. true for A-Z, false for Z-A.</param>
+	/// <returns>A new list of books sorted by language. Books without language are placed at the end.</returns>
+	public List<Book> SortByLanguage(List<Book> books, bool ascending = true)
+	{
+		if (ascending)
+		{
+			Logger.Info("Sorting books by language (A-Z)");
+			return [.. books.OrderBy(b => string.IsNullOrEmpty(b.Language) ? "ZZZZZ" : b.Language, StringComparer.OrdinalIgnoreCase)];
+		}
+		Logger.Info("Sorting books by language (Z-A)");
+		return [.. books.OrderByDescending(b => string.IsNullOrEmpty(b.Language) ? "" : b.Language, StringComparer.OrdinalIgnoreCase)];
+	}
+
+	#region Zoom Helper Methods
+
+	/// <summary>
+	/// Converts a zoom scale to grid column count based on platform idiom.
+	/// </summary>
+	/// <param name="scale">Zoom scale (0.5 to 2.0). Lower values = more columns (zoomed out), higher values = fewer columns (zoomed in).</param>
+	/// <returns>Number of columns (1-6), clamped by platform constraints.</returns>
+	protected int ConvertZoomToColumns(double scale)
+	{
+		// Base calculation (inverse relationship: lower scale = more columns)
+		int columns = scale switch
+		{
+			<= 0.5 => 6,
+			<= 0.75 => 5,
+			<= 1.0 => GetDefaultColumnsForPlatform(),
+			<= 1.5 => 2,
+			_ => 1
+		};
+
+		// Platform-specific constraints
+		int maxColumns = DeviceInfo.Idiom == DeviceIdiom.Phone ? 4 : 6;
+		return Math.Clamp(columns, 1, maxColumns);
+	}
+
+	/// <summary>
+	/// Gets the default number of grid columns for the current platform.
+	/// </summary>
+	/// <returns>Default column count: Phone=2, Tablet=4, Desktop=5.</returns>
+	protected int GetDefaultColumnsForPlatform()
+	{
+		if (DeviceInfo.Idiom == DeviceIdiom.Phone)
+		{
+			return 2;
+		}
+		else if (DeviceInfo.Idiom == DeviceIdiom.Tablet)
+		{
+			return 4;
+		}
+		else
+		{
+			return 5; // Desktop
+		}
+	}
+
+	#endregion
 
 	#region Toast Helper Methods
 

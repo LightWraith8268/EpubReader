@@ -183,6 +183,13 @@ public partial class Book : ObservableObject
 	public partial bool IsInLibrary { get; set; } = false;
 
 	/// <summary>
+	/// Gets or sets the date when this book was added to the library.
+	/// </summary>
+	/// <remarks>Used for "Recently Added" sorting. Defaults to current time when a book is first added.</remarks>
+	[Column("DateAdded")]
+	public DateTime DateAdded { get; set; } = DateTime.Now;
+
+	/// <summary>
 	/// Gets or sets the published date of the book.
 	/// </summary>
 	[Ignore]

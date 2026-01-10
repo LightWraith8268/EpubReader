@@ -53,6 +53,9 @@ public partial class Db : IDb
 		await EnsureSyncIdColumnAsync(cancellationToken);
 		await BackfillBookSyncIdsAsync(cancellationToken);
 		await EnsureBookMediaOverlayColumnsAsync(conn, cancellationToken);
+		await EnsureLibraryZoomColumnsAsync(conn, cancellationToken);
+		await EnsureBookDateAddedColumnAsync(conn, cancellationToken);
+		await BackfillBookDateAddedAsync(conn, cancellationToken);
 		isInitialized = true;
 	}
 
@@ -70,6 +73,55 @@ public partial class Db : IDb
 				("MediaOverlayFragmentId", "TEXT")
 			],
 			cancellationToken);
+	}
+
+	static async Task EnsureLibraryZoomColumnsAsync(SQLiteAsyncConnection connection, CancellationToken cancellationToken)
+	{
+		// Keep schema in sync with Models/Settings.cs zoom level fields.
+		await EnsureColumnsAsync(
+			connection,
+			"settings",
+			[
+				("LibraryZoomLevel", "REAL"),
+				("CalibreZoomLevel", "REAL")
+			],
+			cancellationToken);
+	}
+
+	static async Task EnsureBookDateAddedColumnAsync(SQLiteAsyncConnection connection, CancellationToken cancellationToken)
+	{
+		// Keep schema in sync with Models/Book.cs DateAdded field.
+		await EnsureColumnsAsync(
+			connection,
+			"Book",
+			[
+				("DateAdded", "TEXT")
+			],
+			cancellationToken);
+	}
+
+	static async Task BackfillBookDateAddedAsync(SQLiteAsyncConnection connection, CancellationToken cancellationToken)
+	{
+		var books = await connection.Table<Book>().ToListAsync().WaitAsync(cancellationToken) ?? [];
+		foreach (var book in books)
+		{
+			// Only backfill if DateAdded is default (DateTime.MinValue or default DateTime)
+			if (book.DateAdded != default && book.DateAdded.Year > 2000)
+			{
+				continue;
+			}
+
+			// Use file creation time as fallback for existing books
+			if (File.Exists(book.FilePath))
+			{
+				book.DateAdded = File.GetCreationTime(book.FilePath);
+			}
+			else
+			{
+				book.DateAdded = DateTime.Now;
+			}
+			await connection.UpdateAsync(book).WaitAsync(cancellationToken);
+		}
 	}
 
 	static async Task EnsureColumnsAsync(
@@ -187,6 +239,12 @@ public partial class Db : IDb
 		}
 
 		book.SyncId = await BookIdentityService.ComputeSyncIdAsync(book, cancellationToken);
+
+		// Set DateAdded for new books
+		if (book.DateAdded == default)
+		{
+			book.DateAdded = DateTime.Now;
+		}
 
 		var item = await conn.Table<Book>().FirstOrDefaultAsync(x => x.Id == book.Id).WaitAsync(cancellationToken);
 		if (item is null)
