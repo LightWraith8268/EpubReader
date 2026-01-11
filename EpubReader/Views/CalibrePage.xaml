@@ -3,6 +3,7 @@
     x:Class="EpubReader.Views.CalibrePage"
     xmlns:ffimageloading="clr-namespace:FFImageLoading.Maui;assembly=FFImageLoading.Maui"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:converters="clr-namespace:EpubReader.Converters"
     x:Name="CurrentPage"
     x:DataType="CalibrePageViewModel"
     Shell.BackgroundColor="{AppThemeBinding Dark={StaticResource AppBackgroundDarkColor},
@@ -22,6 +23,7 @@
         <ResourceDictionary>
             <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
             <toolkit:ByteArrayToImageSourceConverter x:Key="ByteArrayToImageSourceConverter" />
+            <converters:SortArrowConverter x:Key="SortArrowConverter" />
         </ResourceDictionary>
     </ContentPage.Resources>
 
@@ -36,46 +38,116 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <HorizontalStackLayout Grid.Row="0" Grid.Column="0">
-                <ImageButton
-                    Command="{Binding Source={RelativeSource AncestorType={x:Type CalibrePageViewModel}}, Path=AlphabeticalAuthorSortCommand}"
-                    HeightRequest="{OnIdiom Phone=24,
-                                            Default=40}"
-                    HorizontalOptions="Start"
-                    Source="{AppThemeBinding Dark=sort_24dp.png,
-                                             Light=sort_24dp_light_mode.png}"
-                    WidthRequest="{OnIdiom Phone=24,
-                                           Default=40}">
-                    <ImageButton.Margin>
-                        <OnIdiom x:TypeArguments="Thickness">
-                            <OnIdiom.Phone>10,10,0,0</OnIdiom.Phone>
-                            <OnIdiom.Tablet>50,10,0,0</OnIdiom.Tablet>
-                            <OnIdiom.Desktop>50,10,0,0</OnIdiom.Desktop>
-                        </OnIdiom>
-                    </ImageButton.Margin>
-                </ImageButton>
+            <FlexLayout
+                Grid.Row="0"
+                Grid.Column="0"
+                Wrap="Wrap"
+                Padding="10">
+                <!--  Author Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding AlphabeticalAuthorSortCommand}"
+                        Source="{AppThemeBinding Dark=sort_24dp.png, Light=sort_24dp_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Author" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Author}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
 
-                <ImageButton
-                    Margin="10,10,0,0"
-                    Command="{Binding Source={RelativeSource AncestorType={x:Type CalibrePageViewModel}}, Path=AlphabeticalTitleSortCommand}"
-                    HeightRequest="{OnIdiom Phone=24,
-                                            Default=40}"
-                    HorizontalOptions="Start"
-                    Source="{AppThemeBinding Dark=sort_by_alpha_24dp.png,
-                                             Light=sort_by_alpha_light_mode.png}"
-                    WidthRequest="{OnIdiom Phone=24,
-                                           Default=40}" />
-                <ImageButton
-                    Margin="10,10,0,0"
-                    Command="{Binding Source={RelativeSource AncestorType={x:Type CalibrePageViewModel}}, Path=SortByDateCommand}"
-                    HeightRequest="{OnIdiom Phone=24,
-                                            Default=40}"
-                    HorizontalOptions="Start"
-                    Source="{AppThemeBinding Dark=date_range.png,
-                                             Light=date_range_light_mode.png}"
-                    WidthRequest="{OnIdiom Phone=24,
-                                           Default=40}" />
-            </HorizontalStackLayout>
+                <!--  Title Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding AlphabeticalTitleSortCommand}"
+                        Source="{AppThemeBinding Dark=sort_by_alpha_24dp.png, Light=sort_by_alpha_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Title" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Title}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+
+                <!--  Date Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding SortByDateCommand}"
+                        Source="{AppThemeBinding Dark=date_range.png, Light=date_range_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Date" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Date}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+
+                <!--  Series Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding SortBySeriesCommand}"
+                        Source="{AppThemeBinding Dark=series_24dp.png, Light=series_24dp_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Series" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Series}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+
+                <!--  Recently Added Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding SortByRecentlyAddedCommand}"
+                        Source="{AppThemeBinding Dark=schedule_24dp.png, Light=schedule_24dp_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Recently Added" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=RecentlyAdded}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+
+                <!--  File Size Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding SortByFileSizeCommand}"
+                        Source="{AppThemeBinding Dark=storage_24dp.png, Light=storage_24dp_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by File Size" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=FileSize}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+
+                <!--  Language Sort  -->
+                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                    <ImageButton
+                        Command="{Binding SortByLanguageCommand}"
+                        Source="{AppThemeBinding Dark=language_24dp.png, Light=language_24dp_light_mode.png}"
+                        WidthRequest="{OnIdiom Phone=24, Default=40}"
+                        HeightRequest="{OnIdiom Phone=24, Default=40}"
+                        ToolTipProperties.Text="Sort by Language" />
+                    <Label
+                        Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Language}"
+                        FontSize="16"
+                        VerticalOptions="Center"
+                        Margin="2,0,0,0" />
+                </StackLayout>
+            </FlexLayout>
             <HorizontalStackLayout
                 Grid.Row="0"
                 Grid.Column="1"
@@ -102,8 +174,13 @@
                 ItemsSource="{Binding Books}"
                 SelectionMode="None"
                 VerticalScrollBarVisibility="Never">
+
+                <CollectionView.GestureRecognizers>
+                    <PinchGestureRecognizer PinchUpdated="OnPinchUpdated" />
+                </CollectionView.GestureRecognizers>
+
                 <CollectionView.ItemsLayout>
-                    <GridItemsLayout Orientation="Vertical" Span="{StaticResource GridSpan}" />
+                    <GridItemsLayout Orientation="Vertical" Span="{Binding GridColumns}" />
                 </CollectionView.ItemsLayout>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="Book">

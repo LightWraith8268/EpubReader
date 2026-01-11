@@ -12,6 +12,8 @@ public partial class LibraryPage : ContentPage
 	static readonly ILogger logger = LoggerFactory.GetLogger(nameof(LibraryPage));
 	readonly IDb db;
 	ViewModels.LibraryViewModel viewModel => (ViewModels.LibraryViewModel)BindingContext;
+	double startScale = 1.0;
+	double currentScale = 1.0;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="LibraryPage"/> class with the specified view model.
@@ -31,6 +33,9 @@ public partial class LibraryPage : ContentPage
 		base.OnNavigatedTo(args);
 		Shell.SetNavBarIsVisible(this, true);
 
+		// Load zoom settings first
+		await viewModel.LoadZoomSettings();
+
 		if (viewModel.Books is not null && viewModel.Books.Count > 0)
 		{
 			logger.Info("Books already loaded, skipping database fetch");
@@ -40,6 +45,31 @@ public partial class LibraryPage : ContentPage
 		temp.ForEach(x => x.IsInLibrary = true); // Ensure all books are marked as in library
 		viewModel.Books = [.. temp];
 		viewModel.AlphabeticalTitleSort();
+	}
+
+	/// <summary>
+	/// Handles the pinch gesture for zooming in/out on the library grid.
+	/// </summary>
+	/// <param name="sender">The source of the event.</param>
+	/// <param name="e">The <see cref="PinchGestureUpdatedEventArgs"/> containing gesture data.</param>
+	void OnPinchUpdated(object? sender, PinchGestureUpdatedEventArgs e)
+	{
+		switch (e.Status)
+		{
+			case GestureStatus.Started:
+				startScale = viewModel.CurrentZoomScale;
+				break;
+
+			case GestureStatus.Running:
+				currentScale = startScale * e.Scale;
+				currentScale = Math.Clamp(currentScale, 0.5, 2.0);
+				viewModel.GridColumns = viewModel.ConvertZoomToColumns(currentScale);
+				break;
+
+			case GestureStatus.Completed:
+				_ = viewModel.HandlePinchGestureCommand.ExecuteAsync(currentScale);
+				break;
+		}
 	}
 
 	/// <summary>

@@ -26,8 +26,11 @@ public partial class CalibreSettingsPage : Popup
 		}
 		else
 		{
-			logger.Info("CalibreSettingsPage loaded on Android or iOS, setting EntryText to not visible.");
+			logger.Info("CalibreSettingsPage loaded on Android or iOS, disabling auto-discovery and saving to database.");
 			switchController.IsToggled = false;
+			settings.CalibreAutoDiscovery = false;
+			await viewModel.db.SaveSettings(settings);
+			logger.Info("Auto-discovery disabled and saved for mobile platform.");
 		}
 
 		EntryText.Text = $"{settings.UrlPrefix}://{settings.IPAddress}:{settings.Port}";

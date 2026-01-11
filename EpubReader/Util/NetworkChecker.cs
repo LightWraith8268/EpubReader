@@ -201,16 +201,24 @@ public class NetworkChecker
 		bool isLocal = false;
 		foreach (IPAddress ip in ipAddresses)
 		{
+			logger.Info($"Checking IP: {ip} (AddressFamily: {ip.AddressFamily})");
 			if (ip.AddressFamily == AddressFamily.InterNetwork && IsPrivateIP(ip)) // Focus on IPv4 for simplicity in common home networks
 			{
+				logger.Info($"IP {ip} identified as LOCAL");
 				isLocal = true;
 				break; // Found a local IP, no need to check others
+			}
+			else
+			{
+				logger.Info($"IP {ip} not identified as local");
 			}
 		}
 
 		// 4. Apply the specified logic
+		logger.Info($"Final decision for {webAddress}: isLocal={isLocal}, isHttp={isHttp}, isHttps={isHttps}");
 		if (isLocal)
 		{
+			logger.Info($"Allowing connection to {webAddress} (local address)");
 			return true; // If it's local, always return true.
 		}
 		else
@@ -218,11 +226,13 @@ public class NetworkChecker
 			// If it's not local (external)
 			if (isHttp)
 			{
+				logger.Info($"Blocking HTTP connection to {webAddress} (external address)");
 				return false; // If it's HTTP and not local, return false.
 			}
 			else
 			{
 				// If it's external AND not HTTP (e.g., HTTPS), return true.
+				logger.Info($"Allowing HTTPS connection to {webAddress} (external address)");
 				return true;
 			}
 		}
@@ -238,16 +248,25 @@ public class NetworkChecker
 	static bool IsPrivateIP(IPAddress ipAddress)
 	{
 		byte[] ipBytes = ipAddress.GetAddressBytes();
+		logger.Info($"IsPrivateIP checking: {ipAddress}");
 
 		// Loopback address: 127.0.0.1
 		if (IPAddress.IsLoopback(ipAddress))
 		{
+			logger.Info($"{ipAddress} is loopback - returning true");
 			return true;
 		}
-		if (localIpRanges.Any(rangeCidr => CheckIPBytes(ipBytes, rangeCidr)))
+
+		foreach (string rangeCidr in localIpRanges)
 		{
-			return true; // If it matches any private range, return true.
+			if (CheckIPBytes(ipBytes, rangeCidr))
+			{
+				logger.Info($"{ipAddress} matches range {rangeCidr} - returning true");
+				return true;
+			}
 		}
+
+		logger.Info($"{ipAddress} does NOT match any local IP range - returning false");
 		return false; // If it doesn't match any range, return false.
 	}
 

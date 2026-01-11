@@ -192,7 +192,7 @@ public partial class BaseViewModel : ObservableObject, IDisposable
 	/// </summary>
 	/// <param name="scale">Zoom scale (0.5 to 2.0). Lower values = more columns (zoomed out), higher values = fewer columns (zoomed in).</param>
 	/// <returns>Number of columns (1-6), clamped by platform constraints.</returns>
-	protected int ConvertZoomToColumns(double scale)
+	public int ConvertZoomToColumns(double scale)
 	{
 		// Base calculation (inverse relationship: lower scale = more columns)
 		int columns = scale switch
