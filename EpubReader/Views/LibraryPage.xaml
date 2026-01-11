@@ -36,6 +36,10 @@
             Order="Primary" />
     </ContentPage.ToolbarItems>
     <Grid>
+        <Grid.GestureRecognizers>
+            <PinchGestureRecognizer PinchUpdated="OnPinchUpdated" />
+        </Grid.GestureRecognizers>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -48,10 +52,12 @@
             <FlexLayout
                 Grid.Row="0"
                 Grid.Column="0"
+                Direction="Row"
                 Wrap="Wrap"
-                Padding="10">
+                AlignItems="Center"
+                Padding="5">
                 <!--  Author Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding AlphabeticalAuthorSortCommand}"
                         Source="{AppThemeBinding Dark=sort_24dp.png, Light=sort_24dp_light_mode.png}"
@@ -61,12 +67,11 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Author}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
 
                 <!--  Title Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding AlphabeticalTitleSortCommand}"
                         Source="{AppThemeBinding Dark=sort_by_alpha_24dp.png, Light=sort_by_alpha_light_mode.png}"
@@ -76,12 +81,11 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Title}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
 
                 <!--  Series Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding SortBySeriesCommand}"
                         Source="{AppThemeBinding Dark=series_24dp.png, Light=series_24dp_light_mode.png}"
@@ -91,12 +95,11 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Series}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
 
                 <!--  Recently Added Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding SortByRecentlyAddedCommand}"
                         Source="{AppThemeBinding Dark=schedule_24dp.png, Light=schedule_24dp_light_mode.png}"
@@ -106,12 +109,11 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=RecentlyAdded}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
 
                 <!--  File Size Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding SortByFileSizeCommand}"
                         Source="{AppThemeBinding Dark=storage_24dp.png, Light=storage_24dp_light_mode.png}"
@@ -121,12 +123,11 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=FileSize}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
 
                 <!--  Language Sort  -->
-                <StackLayout Orientation="Horizontal" Margin="10,10,0,0">
+                <StackLayout Orientation="Horizontal" Spacing="2" Margin="3">
                     <ImageButton
                         Command="{Binding SortByLanguageCommand}"
                         Source="{AppThemeBinding Dark=language_24dp.png, Light=language_24dp_light_mode.png}"
@@ -136,8 +137,7 @@
                     <Label
                         Text="{Binding CurrentSortState, Converter={StaticResource SortArrowConverter}, ConverterParameter=Language}"
                         FontSize="16"
-                        VerticalOptions="Center"
-                        Margin="2,0,0,0" />
+                        VerticalOptions="Center" />
                 </StackLayout>
             </FlexLayout>
             <HorizontalStackLayout
@@ -168,10 +168,6 @@
             ItemsUpdatingScrollMode="KeepScrollOffset"
             SelectionMode="None"
             VerticalScrollBarVisibility="Never">
-
-            <CollectionView.GestureRecognizers>
-                <PinchGestureRecognizer PinchUpdated="OnPinchUpdated" />
-            </CollectionView.GestureRecognizers>
 
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical" Span="{Binding GridColumns}" />
