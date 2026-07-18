@@ -52,6 +52,27 @@ public partial class SettingsPageViewModel : BaseViewModel
 	[ObservableProperty]
 	public partial string AuthStatusText { get; set; } = string.Empty;
 
+	readonly IAppUpdateService? appUpdateService = Application.Current?.Handler?.MauiContext?.Services.GetService<IAppUpdateService>();
+
+	/// <summary>
+	/// Gets a value indicating whether the GitHub-release update checker is available on this platform (Android sideload only).
+	/// </summary>
+	public bool IsUpdateCheckerAvailable => appUpdateService is not null;
+
+	[ObservableProperty]
+	public partial bool IsCheckingAppUpdate { get; set; }
+
+	[ObservableProperty]
+	public partial bool IsDownloadingUpdate { get; set; }
+
+	[ObservableProperty]
+	public partial int UpdateDownloadProgress { get; set; }
+
+	[ObservableProperty]
+	public partial string? AvailableAppVersion { get; set; }
+
+	string? appUpdateDownloadUrl;
+
 	/// <summary>
 	/// Gets the collection of available color schemes.
 	/// </summary>
@@ -181,6 +202,70 @@ public partial class SettingsPageViewModel : BaseViewModel
 		catch (Exception ex)
 		{
 			await ShowErrorToastAsync($"Failed deleting cloud data: {ex.Message}");
+		}
+	}
+
+	/// <summary>
+	/// Checks GitHub Releases for a newer build of the app (Android sideload only).
+	/// </summary>
+	[RelayCommand]
+	async Task CheckForAppUpdateAsync(CancellationToken cancellationToken = default)
+	{
+		if (appUpdateService is null)
+		{
+			return;
+		}
+
+		IsCheckingAppUpdate = true;
+		try
+		{
+			var update = await appUpdateService.CheckForUpdateAsync(cancellationToken);
+			if (update is null)
+			{
+				AvailableAppVersion = null;
+				appUpdateDownloadUrl = null;
+				await ShowInfoToastAsync("You're on the latest version.");
+				return;
+			}
+
+			AvailableAppVersion = update.Version;
+			appUpdateDownloadUrl = update.ApkDownloadUrl;
+		}
+		catch (Exception ex)
+		{
+			await ShowErrorToastAsync($"Update check failed: {ex.Message}");
+		}
+		finally
+		{
+			IsCheckingAppUpdate = false;
+		}
+	}
+
+	/// <summary>
+	/// Downloads the update found by <see cref="CheckForAppUpdateAsync"/> and launches the Android installer.
+	/// </summary>
+	[RelayCommand]
+	async Task InstallAppUpdateAsync(CancellationToken cancellationToken = default)
+	{
+		if (appUpdateService is null || string.IsNullOrEmpty(appUpdateDownloadUrl))
+		{
+			return;
+		}
+
+		IsDownloadingUpdate = true;
+		UpdateDownloadProgress = 0;
+		try
+		{
+			var progress = new Progress<int>(percent => UpdateDownloadProgress = percent);
+			await appUpdateService.DownloadAndInstallAsync(appUpdateDownloadUrl, progress, cancellationToken);
+		}
+		catch (Exception ex)
+		{
+			await ShowErrorToastAsync($"Update download failed: {ex.Message}");
+		}
+		finally
+		{
+			IsDownloadingUpdate = false;
 		}
 	}
 }

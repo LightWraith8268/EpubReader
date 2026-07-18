@@ -148,6 +148,9 @@ public static class MauiProgram
 		builder.Services.AddSingleton(LogOperatorRetriever.Instance);
 		builder.Services.AddSingleton<StreamExtensions>();
 		builder.Services.AddSingleton<IFolderPicker, FolderPicker>();
+#if ANDROID
+		builder.Services.AddSingleton<IAppUpdateService, AppUpdateService>();
+#endif
 		builder.Services.AddSingleton<AppShell>();
 		builder.Services.AddSingleton<BaseViewModel>();
 		builder.Services.AddSingleton<ProcessEpubFiles>();

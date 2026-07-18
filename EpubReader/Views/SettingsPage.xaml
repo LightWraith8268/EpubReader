@@ -7,6 +7,7 @@
     xmlns:system="clr-namespace:System;assembly=mscorlib"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
     xmlns:viewModels="clr-namespace:EpubReader.ViewModels"
+    xmlns:converter="clr-namespace:EpubReader.Converter"
     x:Name="CurrentPage"
     x:DataType="viewModels:SettingsPageViewModel"
     x:TypeArguments="system:Boolean"
@@ -18,6 +19,13 @@
     Loaded="CurrentPage_Loaded"
     Unloaded="CurrentPage_Unloaded"
      WidthRequest="330">
+
+    <toolkit:Popup.Resources>
+        <ResourceDictionary>
+            <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
+            <converter:StringIsNotNullOrEmptyConverter x:Key="StringIsNotNullOrEmptyConverter" />
+        </ResourceDictionary>
+    </toolkit:Popup.Resources>
 
     <ScrollView x:Name="ScrollView" VerticalScrollBarVisibility="Never" HorizontalScrollBarVisibility="Never" >
         <Border Style="{StaticResource BorderGalleryCard}" Margin="5" Padding="5">
@@ -210,6 +218,51 @@
                 WidthRequest="200"
                 BackgroundColor="{StaticResource NormalButtonBackgroundColor}"
                 TextColor="{StaticResource NormalButtonTextColor}" />
+
+        </VerticalStackLayout>
+
+        <!--  App Update Section (Android sideload builds only)  -->
+        <VerticalStackLayout
+            Spacing="10"
+            IsVisible="{Binding IsUpdateCheckerAvailable}">
+
+            <Label
+                FontAttributes="Bold"
+                HorizontalOptions="Center"
+                Text="App Update" />
+
+            <Button
+                Command="{Binding CheckForAppUpdateCommand}"
+                HeightRequest="40"
+                HorizontalOptions="Center"
+                IsEnabled="{Binding IsCheckingAppUpdate, Converter={StaticResource InvertedBoolConverter}}"
+                Text="Check for Updates"
+                WidthRequest="200"
+                BackgroundColor="{StaticResource NormalButtonBackgroundColor}"
+                TextColor="{StaticResource NormalButtonTextColor}" />
+
+            <Label
+                FontSize="13"
+                HorizontalOptions="Center"
+                IsVisible="{Binding AvailableAppVersion, Converter={StaticResource StringIsNotNullOrEmptyConverter}}"
+                Text="{Binding AvailableAppVersion, StringFormat='Update available: v{0}'}" />
+
+            <Button
+                Command="{Binding InstallAppUpdateCommand}"
+                HeightRequest="40"
+                HorizontalOptions="Center"
+                IsVisible="{Binding AvailableAppVersion, Converter={StaticResource StringIsNotNullOrEmptyConverter}}"
+                IsEnabled="{Binding IsDownloadingUpdate, Converter={StaticResource InvertedBoolConverter}}"
+                Text="Download &amp; Install"
+                WidthRequest="200"
+                BackgroundColor="{StaticResource NormalButtonBackgroundColor}"
+                TextColor="{StaticResource NormalButtonTextColor}" />
+
+            <Label
+                FontSize="13"
+                HorizontalOptions="Center"
+                IsVisible="{Binding IsDownloadingUpdate}"
+                Text="{Binding UpdateDownloadProgress, StringFormat='Downloading... {0}%'}" />
 
         </VerticalStackLayout>
 
