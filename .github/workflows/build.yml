@@ -2,6 +2,9 @@ name: Build
 
 on:
   workflow_dispatch: {}
+  push:
+    tags:
+      - 'v*'
 
 env:
   LATEST_NET_VERSION: '10.0.x'
@@ -284,11 +287,37 @@ jobs:
             New-Item -ItemType File -Path 'android-artifact.zip' -Force | Out-Null
           }
 
+      - name: Extract raw APK for the sideload updater
+        shell: pwsh
+        run: |
+          # AppUpdateService (Service/AppUpdateService.android.cs) scans GitHub release assets for a file
+          # named "EpubReader-v<version>-release.apk" - publish that alongside the zip.
+          $tagRef = "${env:GITHUB_REF}" -replace '^refs/tags/', ''
+          $version = if ($tagRef -match '^v') { $tagRef.Substring(1) } else { '0.0.0-dev' }
+          if (Test-Path artifacts/android) {
+            $apk = Get-ChildItem -Path artifacts/android -Filter *.apk -Recurse |
+              Sort-Object { $_.Name -like '*Signed*' } -Descending |
+              Select-Object -First 1
+            if ($apk) {
+              Copy-Item -Path $apk.FullName -Destination "EpubReader-v$version-release.apk" -Force
+            } else {
+              New-Item -ItemType File -Path "EpubReader-v$version-release.apk" -Force | Out-Null
+            }
+          } else {
+            New-Item -ItemType File -Path "EpubReader-v$version-release.apk" -Force | Out-Null
+          }
+
       - name: Upload Android artifact
         uses: actions/upload-artifact@v6
         with:
           name: android-artifact
           path: android-artifact.zip
+
+      - name: Upload raw Android APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-apk
+          path: EpubReader-v*-release.apk
 
   create-release:
     name: Create Release and Attach Artifacts
@@ -322,6 +351,6 @@ jobs:
           bodyFile: body.md
           draft: false
           prerelease: false
-          artifacts: "artifacts/windows-artifact/windows-artifact.zip,artifacts/android-artifact/android-artifact.zip"
+          artifacts: "artifacts/windows-artifact/windows-artifact.zip,artifacts/android-artifact/android-artifact.zip,artifacts/android-apk/EpubReader-v*-release.apk"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
