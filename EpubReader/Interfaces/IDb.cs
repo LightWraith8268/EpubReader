@@ -83,4 +83,24 @@ public interface IDb
 	/// <param name="book">The book to be removed. Cannot be null.</param>
 	Task RemoveBook(Book book, CancellationToken cancellationToken = default);
 
+	/// <summary>
+	/// Retrieves all saved Calibre library connections, ordered by <see cref="CalibreLibrary.SortOrder"/>.
+	/// </summary>
+	Task<List<CalibreLibrary>> GetCalibreLibraries(CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Retrieves a single saved Calibre library connection by id.
+	/// </summary>
+	Task<CalibreLibrary?> GetCalibreLibrary(Guid id, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Inserts or updates a saved Calibre library connection.
+	/// </summary>
+	Task SaveCalibreLibrary(CalibreLibrary library, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Removes a saved Calibre library connection.
+	/// </summary>
+	Task RemoveCalibreLibrary(Guid id, CancellationToken cancellationToken = default);
+
 }

@@ -30,13 +30,30 @@ public partial class CalibrePageViewModel : BaseViewModel
 	public partial string EmptyLabelText { get; set; } = "No books found in Calibre library.\nPlease load books from your Calibre server.";
 	public List<Book> BookList { get; set; } = [];
 
+	/// <summary>
+	/// Gets or sets the currently selected saved Calibre library being browsed.
+	/// </summary>
+	[ObservableProperty]
+	public partial CalibreLibrary? ActiveLibrary { get; set; }
+
 	readonly ProcessEpubFiles processEpubFiles = Application.Current?.Handler.MauiContext?.Services.GetRequiredService<ProcessEpubFiles>() ?? throw new InvalidOperationException();
 
-	Popup settingsPopup = new CalibreSettingsPage(new CalibreSettingsPageViewModel());
+	CalibreSettingsPage settingsPopup = new(new CalibreSettingsPageViewModel());
 
 	public CalibrePageViewModel()
 	{
 		Books = [];
+		WeakReferenceMessenger.Default.Register<CalibreLibrarySelectedMessage>(this, async (recipient, message) =>
+		{
+			var library = await db.GetCalibreLibrary(message.Value);
+			if (library is null)
+			{
+				return;
+			}
+			((CalibrePageViewModel)recipient).ActiveLibrary = library;
+			await settingsPopup.CloseAsync();
+			await ((CalibrePageViewModel)recipient).LoadBooks();
+		});
 	}
 
 	/// <summary>
@@ -84,7 +101,7 @@ public partial class CalibrePageViewModel : BaseViewModel
 	[RelayCommand]
 	public void Settings()
 	{
-		settingsPopup = new CalibreSettingsPage(new CalibreSettingsPageViewModel());
+		settingsPopup = new(new CalibreSettingsPageViewModel());
 		Shell.Current.ShowPopup(settingsPopup);
 	}
 
@@ -316,44 +333,31 @@ public partial class CalibrePageViewModel : BaseViewModel
 			Logger.Info("Cancellation token source reset.");
 		}
 
-		Logger.Info("Initializing Url...");
-		var settings = await db.GetSettings() ?? new Settings();
-
-		if (settings.CalibreAutoDiscovery)
+		Logger.Info("Resolving active Calibre library...");
+		ActiveLibrary ??= (await db.GetCalibreLibraries()).FirstOrDefault();
+		if (ActiveLibrary is null)
 		{
-			Logger.Info("Calibre auto discovery is enabled, initializing IP address...");
-			EmptyLabelText = "Connecting to Calibre server...\nPlease wait while the server is being discovered.";
-			(settings.IPAddress, settings.Port) = await InitializeIpAddress().ConfigureAwait(true);
-			if (settings.IPAddress == string.Empty || settings.Port == 0)
-			{
-				Logger.Warn("No Calibre servers found using Bonjour. Please check your network connection.");
-				EmptyLabelText = "No Calibre servers found on the network using Bonjour.\nPlease check your network connection.";
-				return;
-			}
-			await db.SaveSettings(settings).ConfigureAwait(false);
-		}
-		else
-		{
-			Logger.Info("Calibre auto discovery is disabled, using settings from database.");
-			EmptyLabelText = "Connecting to Calibre server...\nPlease wait while the server is being loaded.";
+			Logger.Warn("No Calibre libraries configured.");
+			EmptyLabelText = "No Calibre libraries configured yet.\nTap the settings icon to add one.";
+			return;
 		}
 
-		Logger.Info($"Using IP address: {settings.IPAddress}, Port: {settings.Port}, prefix: {settings.UrlPrefix}");
+		Logger.Info($"Using library: {ActiveLibrary.Name} ({ActiveLibrary.IPAddress}:{ActiveLibrary.Port})");
+		EmptyLabelText = "Connecting to Calibre server...\nPlease wait while the server is being loaded.";
 
-		if (!await ValidateUrl($"{settings.UrlPrefix}://{settings.IPAddress}:{settings.Port}", settings.UrlPrefix))
+		if (!await ValidateUrl($"{ActiveLibrary.UrlPrefix}://{ActiveLibrary.IPAddress}:{ActiveLibrary.Port}", ActiveLibrary.UrlPrefix))
 		{
 			return;
 		}
 
 		Logger.Info("Loading books from Calibre server...");
-		await GetFeedList(new FeedReader(), settings.IPAddress, settings.Port, settings.UrlPrefix);
-		await LoadCalibreDataFromUrl(settings.IPAddress, settings.Port, settings.UrlPrefix);
+		await GetFeedList(new FeedReader(), ActiveLibrary);
+		await LoadCalibreDataFromUrl(ActiveLibrary);
 
 	}
-	async Task GetFeedList(FeedReader feedReader, string ipAddress, int port, string prefix)
+	async Task GetFeedList(FeedReader feedReader, CalibreLibrary library)
 	{
-		var url = $"{prefix}://{ipAddress}:{port}/opds";
-		var mainFeed = await feedReader.GetFeedAsync(url, CancellationTokenSource.Token);
+		var mainFeed = await feedReader.GetFeedAsync(library.OpdsRootUrl, CancellationTokenSource.Token);
 		var title = mainFeed.Entries.FirstOrDefault(e => e.Title == "By Title")?.Links ?? [];
 		var authors = mainFeed.Entries.FirstOrDefault(e => e.Title == "By Authors")?.Links ?? [];
 		var newestFeed = mainFeed.Entries.FirstOrDefault(e => e.Title == "By Newest")?.Links ?? [];
@@ -381,13 +385,12 @@ public partial class CalibrePageViewModel : BaseViewModel
 	/// <remarks>This method retrieves the latest feed from the specified Calibre server and processes each entry to
 	/// populate the book collection. It logs the number of books found and handles cancellation requests. If no books are
 	/// found, a warning is logged and an appropriate message is set.</remarks>
-	async Task LoadCalibreDataFromUrl(string ipAddress, int port, string prefix)
+	async Task LoadCalibreDataFromUrl(CalibreLibrary library)
 	{
-		var settings = await db.GetSettings() ?? new Settings();
 		var feedReader = new FeedReader();
 		var newestFeedUrl = OpdsFeed.FirstOrDefault(f => f.Title == "By Newest")?.Links.FirstOrDefault()?.Href ?? string.Empty;
 		Logger.Info($"Newest feed URL: {newestFeedUrl}");
-		var uri = new Uri(new Uri($"{prefix}://{ipAddress}:{port}/opds"), newestFeedUrl);
+		var uri = new Uri(new Uri(library.OpdsRootUrl), newestFeedUrl);
 		Feed = await feedReader.GetFeedAsync(uri.AbsoluteUri, CancellationTokenSource.Token);
 		if (Feed.Entries.Count == 0)
 		{
@@ -428,8 +431,8 @@ public partial class CalibrePageViewModel : BaseViewModel
 				Author = entry.Authors.FirstOrDefault()?.Name ?? string.Empty,
 				PublishedDate = entry.Published ?? DateTime.MinValue,
 				Description = entry.Content ?? string.Empty,
-				DownloadUrl = $"{settings.UrlPrefix}://{settings.IPAddress}:{settings.Port}/{downloadUrl}",
-				Thumbnail = $"{settings.UrlPrefix}://{settings.IPAddress}:{settings.Port}/{imageUrl}",
+				DownloadUrl = $"{library.UrlPrefix}://{library.IPAddress}:{library.Port}/{downloadUrl}",
+				Thumbnail = $"{library.UrlPrefix}://{library.IPAddress}:{library.Port}/{imageUrl}",
 				IsInLibrary = await processEpubFiles.IsBookAlreadyInLibrary(new Book { Title = entry.Title ?? string.Empty })
 			};
 			Books.Add(book);
@@ -484,43 +487,5 @@ public partial class CalibrePageViewModel : BaseViewModel
 		}
 		Logger.Info($"URL {url} is valid and accessible.");
 		return true;
-	}
-
-	/// <summary>
-	/// Initializes the base URL by discovering available Calibre servers on the network.
-	/// </summary>
-	/// <remarks>This method attempts to find Calibre servers using a network discovery process. If servers are
-	/// found, it sets the base URL to the first discovered server's address. If no servers are found, a default base URL
-	/// is used.</remarks>
-	/// <returns>A task that represents the asynchronous operation.</returns>
-	async Task<(string IPAddress, int Port)> InitializeIpAddress()
-	{
-		var db = Application.Current?.Handler.MauiContext?.Services.GetRequiredService<IDb>() ?? throw new InvalidOperationException("Database service is not available.");
-		var settings = await db.GetSettings() ?? new Settings();
-		var urlPrefix = settings.UrlPrefix;
-		var baseUrl = $"{urlPrefix}://{settings.IPAddress}:{settings.Port}";
-
-		List<(string IpAddress, int Port)> servers = [];
-		if (settings.CalibreAutoDiscovery)
-		{
-			servers = await CalibreZeroConf.DiscoverCalibreServers().ConfigureAwait(false);
-			if (servers.Count == 0)
-			{
-				return (string.Empty, 0);
-			}
-			baseUrl = $"{urlPrefix}://{servers[0].IpAddress}:{servers[0].Port}";
-		}
-
-		if (servers.Count > 1)
-		{
-			Logger.Info($"Using discovered Calibre server at {baseUrl}");
-		}
-		else
-		{
-			servers.Add((settings.IPAddress, settings.Port));
-			Logger.Warn("No Calibre servers found. Using default base URL.");
-		}
-
-		return (servers[0].IpAddress, servers[0].Port);
 	}
 }

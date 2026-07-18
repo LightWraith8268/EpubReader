@@ -1,79 +1,124 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <toolkit:Popup
     x:Class="EpubReader.Views.CalibreSettingsPage"
-    xmlns:system="clr-namespace:System;assembly=mscorlib"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:models="clr-namespace:EpubReader.Models"
+    xmlns:vm="clr-namespace:EpubReader.ViewModels"
     x:Name="CurrentPage"
     x:DataType="CalibreSettingsPageViewModel"
     BackgroundColor="{AppThemeBinding Dark={StaticResource AppBackgroundDarkColor},
                                       Light=White}"
-    Loaded="CurrentPage_Loaded"
-    Unloaded="CurrentPage_Unloaded">
+    Loaded="CurrentPage_Loaded">
 
     <toolkit:Popup.Resources>
-
-        <Style x:Key="InvalidEntryStyle" TargetType="Entry">
-            <Setter Property="TextColor" Value="Red" />
-        </Style>
-        <Style x:Key="ValidEntryStyle" TargetType="Entry">
-            <Setter Property="TextColor" Value="Green" />
-        </Style>
-        <Style TargetType="Label">
-            <Setter Property="TextColor" Value="{AppThemeBinding Dark={StaticResource AppBackgroundLightColor}, Light={StaticResource AppBackgroundDarkColor}}" />
-        </Style>
         <ResourceDictionary>
             <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
         </ResourceDictionary>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{AppThemeBinding Dark={StaticResource AppBackgroundLightColor}, Light={StaticResource AppBackgroundDarkColor}}" />
+        </Style>
     </toolkit:Popup.Resources>
 
     <Grid
-        x:Name="grid"
         Padding="10"
+        WidthRequest="340"
         BackgroundColor="{AppThemeBinding Dark={StaticResource AppBackgroundDarkColor},
                                           Light=White}"
-        ColumnSpacing="3"
-        RowSpacing="3">
+        RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
         <Label
             Grid.Row="0"
             FontAttributes="Bold"
             HorizontalOptions="Center"
-            Text="Calibre Settings" />
-        <HorizontalStackLayout
-            x:Name="horizontalStacklayout"
+            Text="Calibre Libraries" />
+
+        <!--  List of saved libraries, shown when not adding/editing  -->
+        <CollectionView
             Grid.Row="1"
-            Margin="0,10,0,0"
-            Spacing="10">
-            <Switch
-                x:Name="switchController"
-                HorizontalOptions="Start"
-                Toggled="Switch_Toggled"
-                VerticalOptions="Center" />
-            <Label Text="Auto Discovery" VerticalOptions="Center" />
-        </HorizontalStackLayout>
-        <Label
+            IsVisible="{Binding IsEditing, Converter={StaticResource InvertedBoolConverter}}"
+            ItemsSource="{Binding Libraries}"
+            SelectionMode="None"
+            HeightRequest="260">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:CalibreLibrary">
+                    <Grid Padding="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout
+                            Grid.Column="0"
+                            VerticalOptions="Center"
+                            HorizontalOptions="FillAndExpand">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label FontSize="12" Text="{Binding IPAddress}" />
+                        </VerticalStackLayout>
+                        <Button
+                            Grid.Column="1"
+                            Text="Load"
+                            CommandParameter="{Binding .}"
+                            Command="{Binding SelectLibraryCommand, Source={RelativeSource AncestorType={x:Type vm:CalibreSettingsPageViewModel}}}" />
+                        <Button
+                            Grid.Column="2"
+                            Text="⋯"
+                            WidthRequest="40"
+                            CommandParameter="{Binding .}"
+                            Command="{Binding EditLibraryCommand, Source={RelativeSource AncestorType={x:Type vm:CalibreSettingsPageViewModel}}}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.EmptyView>
+                <Label
+                    HorizontalOptions="Center"
+                    HorizontalTextAlignment="Center"
+                    Text="No Calibre libraries saved yet.&#10;Tap 'Add Library' to connect to a server." />
+            </CollectionView.EmptyView>
+        </CollectionView>
+
+        <!--  Add/edit form  -->
+        <ScrollView Grid.Row="1" IsVisible="{Binding IsEditing}" HeightRequest="320">
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Name" />
+                <Entry Text="{Binding Name}" Placeholder="e.g. Home Server" />
+
+                <HorizontalStackLayout Spacing="10" IsVisible="{x:Static vm:CalibreSettingsPageViewModel.AutoDiscoverySupported}">
+                    <Switch IsToggled="{Binding AutoDiscovery}" />
+                    <Label Text="Auto Discovery" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Button Text="Find Server" Command="{Binding DiscoverServerCommand}" IsVisible="{x:Static vm:CalibreSettingsPageViewModel.AutoDiscoverySupported}" />
+
+                <Label Text="Host / IP" />
+                <Entry Text="{Binding IPAddress}" Placeholder="192.168.1.50" />
+
+                <Label Text="Port" />
+                <Entry Text="{Binding Port}" Keyboard="Numeric" Placeholder="8080" />
+
+                <Label Text="URL Prefix (http/https)" />
+                <Entry Text="{Binding UrlPrefix}" Placeholder="http" />
+
+                <Label Text="Library Id (optional, for multi-library servers)" />
+                <Entry Text="{Binding LibraryId}" Placeholder="Leave blank to auto-detect" />
+
+                <Label Text="Username (optional)" />
+                <Entry Text="{Binding Username}" />
+
+                <Label Text="Password (optional)" />
+                <Entry Text="{Binding Password}" IsPassword="True" />
+
+                <Label Text="{Binding StatusMessage}" TextColor="Orange" />
+
+                <HorizontalStackLayout Spacing="10">
+                    <Button Text="Save" Command="{Binding SaveLibraryCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InvertedBoolConverter}}" />
+                    <Button Text="Cancel" Command="{Binding CancelEditCommand}" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button
             Grid.Row="2"
-            Text="Calibre Url"
-            VerticalOptions="Center" />
-        <Entry
-            x:Name="EntryText"
-            Grid.Row="3"
-            Completed="Entry_Completed"
-            ReturnType="Done"
-            VerticalOptions="Center"
-            WidthRequest="200">
-            <Entry.Behaviors>
-                <toolkit:UriValidationBehavior
-                    Flags="ValidateOnValueChanged"
-                    InvalidStyle="{StaticResource InvalidEntryStyle}"
-                    UriKind="RelativeOrAbsolute"
-                    ValidStyle="{StaticResource ValidEntryStyle}" />
-            </Entry.Behaviors>
-        </Entry>
+            Text="Add Library"
+            IsVisible="{Binding IsEditing, Converter={StaticResource InvertedBoolConverter}}"
+            Command="{Binding AddNewCommand}" />
     </Grid>
 </toolkit:Popup>

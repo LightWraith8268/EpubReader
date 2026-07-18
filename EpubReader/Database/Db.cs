@@ -50,6 +50,8 @@ public partial class Db : IDb
 		logger.Info("Settings Table created");
 		await conn.CreateTableAsync<Book>().WaitAsync(cancellationToken);
 		logger.Info("Book Table created");
+		await conn.CreateTableAsync<CalibreLibrary>().WaitAsync(cancellationToken);
+		logger.Info("CalibreLibrary Table created");
 		await EnsureSyncIdColumnAsync(cancellationToken);
 		await BackfillBookSyncIdsAsync(cancellationToken);
 		await EnsureBookMediaOverlayColumnsAsync(conn, cancellationToken);
@@ -355,6 +357,64 @@ public partial class Db : IDb
 		}
 		logger.Info("Removing all books");
 		await conn.DeleteAllAsync<Book>().WaitAsync(cancellationToken);
+	}
+
+	/// <summary>
+	/// Retrieves all saved Calibre library connections, ordered by <see cref="CalibreLibrary.SortOrder"/>.
+	/// </summary>
+	public async Task<List<CalibreLibrary>> GetCalibreLibraries(CancellationToken cancellationToken = default)
+	{
+		await InitializeAsync(cancellationToken);
+		if (conn is null)
+		{
+			logger.Error(errorMsg);
+			throw new InvalidOperationException(dbErrorMsg);
+		}
+		return await conn.Table<CalibreLibrary>().OrderBy(x => x.SortOrder).ToListAsync().WaitAsync(cancellationToken) ?? [];
+	}
+
+	/// <summary>
+	/// Retrieves a single saved Calibre library connection by id.
+	/// </summary>
+	public async Task<CalibreLibrary?> GetCalibreLibrary(Guid id, CancellationToken cancellationToken = default)
+	{
+		await InitializeAsync(cancellationToken);
+		if (conn is null)
+		{
+			logger.Error(errorMsg);
+			throw new InvalidOperationException(dbErrorMsg);
+		}
+		return await conn.Table<CalibreLibrary>().FirstOrDefaultAsync(x => x.Id == id).WaitAsync(cancellationToken);
+	}
+
+	/// <summary>
+	/// Inserts or updates a saved Calibre library connection.
+	/// </summary>
+	public async Task SaveCalibreLibrary(CalibreLibrary library, CancellationToken cancellationToken = default)
+	{
+		await InitializeAsync(cancellationToken);
+		if (conn is null)
+		{
+			logger.Error(errorMsg);
+			throw new InvalidOperationException(dbErrorMsg);
+		}
+		logger.Info($"Inserting or updating Calibre library: {library.Name}");
+		await conn.InsertOrReplaceAsync(library).WaitAsync(cancellationToken);
+	}
+
+	/// <summary>
+	/// Removes a saved Calibre library connection.
+	/// </summary>
+	public async Task RemoveCalibreLibrary(Guid id, CancellationToken cancellationToken = default)
+	{
+		await InitializeAsync(cancellationToken);
+		if (conn is null)
+		{
+			logger.Error(errorMsg);
+			throw new InvalidOperationException(dbErrorMsg);
+		}
+		logger.Info($"Removing Calibre library: {id}");
+		await conn.Table<CalibreLibrary>().DeleteAsync(x => x.Id == id).WaitAsync(cancellationToken);
 	}
 
 	async Task EnsureSyncIdColumnAsync(CancellationToken cancellationToken)
